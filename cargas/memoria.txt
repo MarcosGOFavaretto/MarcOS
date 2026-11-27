@@ -1,0 +1,2 @@
+# Mesmo processo visita tres paginas e depois reutiliza as duas primeiras
+P1;0;1;T1;MEM:0,CPU:1,MEM:16,CPU:1,MEM:32,CPU:1,MEM:0,CPU:1,MEM:16,CPU:1

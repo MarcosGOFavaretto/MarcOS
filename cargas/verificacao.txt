@@ -1,0 +1,3 @@
+# Carga pequena para conferir a linha do tempo e o quantum
+P1;0;1;T1;CPU:3
+P2;0;2;T1;CPU:2

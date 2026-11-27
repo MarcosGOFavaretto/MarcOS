@@ -1,0 +1,5 @@
+# Duas threads do mesmo processo compartilham paginas e arquivos
+P1;0;2;T1;CPU:2,MEM:0,MEM:1,CPU:1,MKDIR:/dados,CRIAR:/dados/log.txt,ABRIR:/dados/log.txt:RW,ESCREVER:Ola_MarcOS,FECHAR,ABRIR:/dados/log.txt:R,LER:20,FECHAR,LISTAR:/dados,IO:DISCO,CPU:2
+P1;0;2;T2;CPU:1,MEM:16,MEM:20,CPU:2,IO:TECLADO,CPU:2
+P2;1;1;T1;MEM:32,MEM:47,CPU:2,MEM:48,CPU:1,IO_ASYNC:TECLADO,CPU:2
+P3;2;3;T1;CPU:1,MEM:64,CPU:1,MEM:0,CPU:2
