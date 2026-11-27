@@ -1,0 +1,2 @@
+# Ciclo de vida de um arquivo
+P1;0;1;T1;MKDIR:/dados,CRIAR:/dados/log.txt,ABRIR:/dados/log.txt:RW,ESCREVER:Ola_MarcOS,FECHAR,ABRIR:/dados/log.txt:R,LER:20,FECHAR,LISTAR:/dados,CPU:1

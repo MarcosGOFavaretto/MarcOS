@@ -22,6 +22,7 @@ public class MarcOS {
 
     private final Configuracao configuracao;
     private final boolean mostrarLog;
+    private final Terminal terminal;
     private final CPU cpu = new CPU();
     private final Map<String, Processo> processos;
     private final Escalonador escalonador;
@@ -42,6 +43,7 @@ public class MarcOS {
     public MarcOS(Configuracao configuracao, boolean mostrarLog) throws IOException {
         this.configuracao = configuracao;
         this.mostrarLog = mostrarLog;
+        this.terminal = new Terminal(configuracao);
         this.processos = CargaTrabalho.ler(configuracao.carga);
         this.escalonador = new Escalonador(Politicas.criar(configuracao.politica));
         this.memoria = new GerenciadorMemoria(new RAM(configuracao.molduras), configuracao.pagina, processos);
@@ -65,7 +67,7 @@ public class MarcOS {
     void registrar(String tipo, String descricao) {
         String linha = String.format("t=%04d | %-21s | %s", relogio, tipo, descricao);
         log.append(linha).append('\n');
-        if (mostrarLog) System.out.println(linha);
+        if (mostrarLog) terminal.evento(relogio, tipo, descricao);
     }
 
     private void admitir(Processo processo) {
@@ -295,6 +297,7 @@ public class MarcOS {
         registrar("FIM", "Simulacao encerrada");
         mostrarMetricas();
         if (configuracao.log != null) Files.writeString(configuracao.log, log.toString());
+        if (mostrarLog) terminal.encerrar();
         return new Resultado(relogio, cpu.getTempoUtil(), cpu.getTempoTroca(), trocas,
                 memoria.faltas(), memoria.acertos(), processos.size(),
                 Map.copyOf(entradaSaida.temposOcupados()), log.toString());
@@ -345,11 +348,16 @@ public class MarcOS {
                 + "--tempo-disco NUM      Tempo de E/S em disco (padrao: 4)\n"
                 + "--tempo-teclado NUM    Tempo de E/S de caractere (padrao: 2)\n"
                 + "--semente NUM          Semente registrada (padrao: 42)\n"
+                + "--saida resumida|detalhada  Nivel de detalhes (padrao: resumida)\n"
                 + "--log ARQUIVO          Gravar log em arquivo texto\n"
                 + "--ajuda                 Mostrar ajuda");
     }
 
     public static void main(String[] args) {
+        if (args.length == 0 || (args.length == 1 && args[0].equals("--menu"))) {
+            new Laboratorio().iniciar();
+            return;
+        }
         if (args.length == 1 && args[0].equals("--ajuda")) {
             ajuda();
             return;

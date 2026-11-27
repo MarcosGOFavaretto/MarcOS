@@ -16,6 +16,7 @@ public class Configuracao {
     int tempoTeclado = 2;
     long semente = 42;
     Path log;
+    boolean detalhado = false;
 
     public static Configuracao ler(String[] argumentos) {
         Configuracao c = new Configuracao();
@@ -39,6 +40,12 @@ public class Configuracao {
                 case "--tempo-teclado" -> c.tempoTeclado = Integer.parseInt(valor);
                 case "--semente" -> c.semente = Long.parseLong(valor);
                 case "--log" -> c.log = Path.of(valor);
+                case "--saida" -> {
+                    if (!valor.equals("resumida") && !valor.equals("detalhada")) {
+                        throw new IllegalArgumentException("Use --saida resumida ou detalhada");
+                    }
+                    c.detalhado = valor.equals("detalhada");
+                }
                 default -> throw new IllegalArgumentException("Opcao desconhecida: " + opcao.getKey());
             }
         }

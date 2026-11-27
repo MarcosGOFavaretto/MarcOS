@@ -1,0 +1,4 @@
+# Mesma chegada, durações e prioridades diferentes
+P1;0;3;T1;CPU:6
+P2;0;2;T1;CPU:3
+P3;0;1;T1;CPU:2
