@@ -92,7 +92,6 @@ MarcOS/
 ├── docs/                           Relatório técnico final (PDF)
 ├── DIAGRAMA.md                     Diagrama de classes
 ├── EXPERIMENTOS.md                 Comparações e resultados
-├── MarcOS_Ebook_Sistemas_Operacionais.pdf   Material de estudo do grupo
 └── run.sh                          Compila e executa (Linux/macOS)
 ```
 
