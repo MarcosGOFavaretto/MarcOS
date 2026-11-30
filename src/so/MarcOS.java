@@ -112,6 +112,7 @@ public class MarcOS {
     private void iniciarTroca() {
         selecionada = escalonador.proximo();
         if (selecionada == null) return;
+        selecionada.tcb.tempoEspera += relogio - selecionada.tcb.entradaPronto;
         trocas++;
         registrar("TROCA_INICIO", "CPU -> " + selecionada.nome() + " custo=" + configuracao.troca);
         restanteTroca = configuracao.troca;
@@ -121,17 +122,36 @@ public class MarcOS {
     private void iniciarDespacho() {
         executando = selecionada;
         selecionada = null;
-        executando.tcb.tempoEspera += relogio - executando.tcb.entradaPronto;
         executando.tcb.quantumConsumido = 0;
         mudarEstado(executando, Estado.EXECUTANDO, "despacho");
         registrar("DESPACHO", executando.nome());
+    }
+
+    private void encerrarOperacoes(ThreadSimulada thread) {
+        executando = null;
+        if (thread.tcb.assincronasPendentes > 0) {
+            thread.tcb.aguardandoAssincronas = true;
+            mudarEstado(thread, Estado.BLOQUEADO, "aguardando resultado de E/S assincrona");
+            return;
+        }
+        finalizarThread(thread);
+    }
+
+    void concluirAssincrona(ThreadSimulada thread) {
+        thread.tcb.assincronasPendentes--;
+        thread.tcb.resultadosAssincronos++;
+        registrar("ES_ASSINCRONA_OK", "Resultado entregue a " + thread.nome()
+                + " (resultados recebidos=" + thread.tcb.resultadosAssincronos + ")");
+        if (thread.tcb.aguardandoAssincronas && thread.tcb.assincronasPendentes == 0) {
+            thread.tcb.aguardandoAssincronas = false;
+            finalizarThread(thread);
+        }
     }
 
     private void finalizarThread(ThreadSimulada thread) {
         thread.tcb.fim = relogio;
         mudarEstado(thread, Estado.FINALIZADO, "fim das operacoes");
         registrar("FIM_THREAD", thread.nome());
-        executando = null;
         if (thread.processo.terminou()) {
             thread.processo.pcb.fim = relogio;
             arquivos.fecharTodos(thread.processo);
@@ -154,6 +174,7 @@ public class MarcOS {
         List<ThreadSimulada> aguardando = faltasPendentes.get(chave);
         if (aguardando != null) {
             aguardando.add(thread);
+            registrar("MEM_AGUARDA", thread.nome() + " espera o carregamento ja pedido da pagina " + pagina);
             return;
         }
         List<ThreadSimulada> novaEspera = new ArrayList<>();
@@ -217,7 +238,7 @@ public class MarcOS {
         while (true) {
             Operacao operacao = thread.operacaoAtual();
             if (operacao == null) {
-                finalizarThread(thread);
+                encerrarOperacoes(thread);
                 return;
             }
             switch (operacao.tipo()) {
@@ -231,7 +252,7 @@ public class MarcOS {
                     relogio++;
                     if (thread.tcb.restanteCPU == 0) thread.avancar();
                     if (thread.operacaoAtual() == null) {
-                        finalizarThread(thread);
+                        encerrarOperacoes(thread);
                     } else if (escalonador.usaQuantum() && thread.tcb.quantumConsumido >= configuracao.quantum) {
                         registrar("PREEMPCAO", thread.nome() + " esgotou quantum=" + configuracao.quantum);
                         tornarPronta(thread, "fim do quantum");
@@ -246,6 +267,7 @@ public class MarcOS {
                 case "IO", "IO_ASYNC" -> {
                     thread.avancar();
                     boolean bloqueante = operacao.tipo().equals("IO");
+                    if (!bloqueante) thread.tcb.assincronasPendentes++;
                     entradaSaida.solicitar(thread, operacao.valor(), bloqueante);
                     if (bloqueante) {
                         executando = null;
@@ -299,7 +321,7 @@ public class MarcOS {
         if (configuracao.log != null) Files.writeString(configuracao.log, log.toString());
         if (mostrarLog) terminal.encerrar();
         return new Resultado(relogio, cpu.getTempoUtil(), cpu.getTempoTroca(), trocas,
-                memoria.faltas(), memoria.acertos(), processos.size(),
+                memoria.faltas(), memoria.acertos(), processosFinalizados(),
                 Map.copyOf(entradaSaida.temposOcupados()), log.toString());
     }
 
@@ -310,7 +332,8 @@ public class MarcOS {
         registrar("METRICA", "referencias memoria=" + memoria.referencias() + " acertos="
                 + memoria.acertos() + " faltas=" + memoria.faltas());
         registrar("METRICA", "taxa de faltas=" + taxa(memoria.faltas(), memoria.referencias()));
-        registrar("METRICA", "throughput=" + taxa(processos.size(), relogio) + " processos/unidade");
+        registrar("METRICA", "processos finalizados=" + processosFinalizados() + " de " + processos.size());
+        registrar("METRICA", "throughput=" + taxa(processosFinalizados(), relogio) + " processos/unidade");
         for (var dispositivo : entradaSaida.temposOcupados().entrySet()) {
             registrar("METRICA", dispositivo.getKey() + " ocupacao=" + dispositivo.getValue()
                     + " (" + percentual(dispositivo.getValue()) + ")");
@@ -324,6 +347,10 @@ public class MarcOS {
                         + " retorno=" + (thread.tcb.fim - processo.pcb.chegada));
             }
         }
+    }
+
+    private int processosFinalizados() {
+        return (int) processos.values().stream().filter(Processo::terminou).count();
     }
 
     private String percentual(int quantidade) {
@@ -365,6 +392,12 @@ public class MarcOS {
         try {
             Configuracao configuracao = Configuracao.ler(args);
             new MarcOS(configuracao, true).executar();
+        } catch (java.nio.file.NoSuchFileException erro) {
+            System.err.println("Erro: arquivo nao encontrado: " + erro.getFile());
+            System.exit(1);
+        } catch (IOException erro) {
+            System.err.println("Erro ao ler ou gravar arquivo: " + erro.getMessage());
+            System.exit(1);
         } catch (Exception erro) {
             System.err.println("Erro: " + erro.getMessage());
             System.exit(1);

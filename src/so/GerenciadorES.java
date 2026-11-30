@@ -60,7 +60,7 @@ public class GerenciadorES {
             if (requisicao.bloqueante) {
                 nucleo.tornarPronta(requisicao.thread, "fim da E/S");
             } else {
-                nucleo.registrar("ES_ASSINCRONA_OK", "Resultado disponivel para " + requisicao.thread.nome());
+                nucleo.concluirAssincrona(requisicao.thread);
             }
             iniciarProxima(dispositivo);
         });

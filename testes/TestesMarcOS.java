@@ -32,6 +32,47 @@ public class TestesMarcOS {
         return new MarcOS(configuracao, false).executar();
     }
 
+    private static MarcOS.Resultado simularTexto(String carga, String... opcoes) throws Exception {
+        Path temporario = Files.createTempFile("carga-teste", ".txt");
+        try {
+            Files.writeString(temporario, carga);
+            String[] argumentos = new String[opcoes.length + 2];
+            argumentos[0] = "--carga";
+            argumentos[1] = temporario.toString();
+            System.arraycopy(opcoes, 0, argumentos, 2, opcoes.length);
+            return new MarcOS(Configuracao.ler(argumentos), false).executar();
+        } finally {
+            Files.deleteIfExists(temporario);
+        }
+    }
+
+    private static String linha(String log, String inicio) {
+        for (String l : log.split("\n")) if (l.contains(inicio)) return l;
+        return "";
+    }
+
+    private static void testarMetricas() throws Exception {
+        // FCFS com troca 1: P1 (3 de CPU) roda de 1 a 4; P2 (2 de CPU) sai da fila em t=4 e roda de 5 a 7.
+        MarcOS.Resultado r = simular("cargas/verificacao.txt", "FCFS", 2, 1);
+        verificar(linha(r.log(), "METRICA_THREAD        | P1/T1").endsWith("espera=0 resposta=1 retorno=4"),
+                "Metricas de P1: espera nao inclui a troca de contexto");
+        verificar(linha(r.log(), "METRICA_THREAD        | P2/T1").endsWith("espera=4 resposta=5 retorno=7"),
+                "Metricas de P2: espera, resposta e retorno");
+        verificar(r.tempoTotal() == 7 && r.tempoCPU() == 5 && r.sobrecarga() == 2, "Tempo total, CPU util e sobrecarga");
+    }
+
+    private static void testarAssincronaEFaltaCompartilhada() throws Exception {
+        MarcOS.Resultado async = simularTexto("P1;0;1;T1;IO_ASYNC:DISCO\n", "--troca", "0");
+        verificar(async.log().indexOf("ES_ASSINCRONA_OK") < async.log().indexOf("FIM_THREAD"),
+                "Thread so termina depois de receber o resultado assincrono");
+        verificar(async.log().contains("aguardando resultado de E/S assincrona") && async.processosFinalizados() == 1,
+                "Espera do resultado assincrono sem usar CPU");
+        MarcOS.Resultado compartilhada = simularTexto("P1;0;1;T1;MEM:0,CPU:1\nP1;0;1;T2;MEM:5,CPU:1\n",
+                "--politica", "FCFS", "--troca", "0");
+        verificar(compartilhada.faltasPagina() == 1 && compartilhada.log().contains("MEM_AGUARDA"),
+                "Duas threads na mesma pagina geram um unico carregamento");
+    }
+
     private static void testarEscalonadores() throws Exception {
         MarcOS.Resultado fcfs = simular("cargas/verificacao.txt", "FCFS", 1, 0);
         MarcOS.Resultado rr = simular("cargas/verificacao.txt", "RR", 1, 0);
@@ -123,6 +164,18 @@ public class TestesMarcOS {
     private static void testarErros() throws Exception {
         falhaEsperada(() -> Configuracao.ler(new String[] { "--quantum", "0" }), "Quantum invalido");
         falhaEsperada(() -> Configuracao.ler(new String[] { "--politica", "DESCONHECIDA" }), "Politica invalida");
+        try {
+            Configuracao.ler(new String[] { "--carga", "cargas/nao_existe.txt" });
+            throw new AssertionError("Carga inexistente foi aceita");
+        } catch (IllegalArgumentException esperado) {
+            verificar(esperado.getMessage().contains("nao encontrado"), "Mensagem clara para carga inexistente");
+        }
+        try {
+            Configuracao.ler(new String[] { "--quantum", "abc" });
+            throw new AssertionError("Quantum nao numerico foi aceito");
+        } catch (IllegalArgumentException esperado) {
+            verificar(esperado.getMessage().contains("--quantum"), "Mensagem clara para numero invalido");
+        }
         Path temporario = Files.createTempFile("carga-invalida", ".txt");
         try {
             Files.writeString(temporario, "P1;0;1;T1;CPU:-1\n");
@@ -142,6 +195,8 @@ public class TestesMarcOS {
         testarMemoria();
         testarArquivos();
         testarESeIntegracao();
+        testarMetricas();
+        testarAssincronaEFaltaCompartilhada();
         testarErros();
         System.out.println("OK: " + aprovados + " verificacoes passaram.");
     }

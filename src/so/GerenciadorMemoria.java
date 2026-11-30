@@ -31,12 +31,12 @@ public class GerenciadorMemoria {
             acertos++;
             return true;
         }
-        faltas++;
         return false;
     }
 
     public String carregar(Processo processo, int pagina) {
         if (processo.pcb.tabelaPaginas.containsKey(pagina)) return "Pagina ja residente";
+        faltas++;
         int moldura = ram.molduraLivre();
         String mensagem = "Pagina " + pagina + " de " + processo.id();
         if (moldura < 0) {
