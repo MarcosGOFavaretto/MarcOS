@@ -89,7 +89,7 @@ MarcOS/
 │       └── Laboratorio.java        Menu interativo de demonstrações
 ├── cargas/                         Cenários de teste (arquivos .txt editáveis)
 ├── testes/TestesMarcOS.java        Testes automatizados
-├── docs/                           Relatório técnico final (PDF)
+├── docs/                           Relatório técnico e apresentação (PDF)
 ├── DIAGRAMA.md                     Diagrama de classes
 ├── EXPERIMENTOS.md                 Comparações e resultados
 └── run.sh                          Compila e executa (Linux/macOS)
@@ -187,7 +187,7 @@ A carga `verificacao.txt` tem P1 (3 unidades de CPU) e P2 (2 unidades), os dois 
 
 ## Experimentos
 
-O arquivo `EXPERIMENTOS.md` traz três comparações reproduzíveis (políticas, quantum e molduras), com os comandos usados. O relatório técnico final em PDF fica em `docs/`.
+O arquivo `EXPERIMENTOS.md` traz três comparações reproduzíveis (políticas, quantum e molduras), com os comandos usados. O relatório técnico final e a apresentação, os dois em PDF, ficam em `docs/`.
 
 ## Limitações intencionais
 
